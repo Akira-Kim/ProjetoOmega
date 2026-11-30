@@ -174,6 +174,16 @@ def gerar_aulas_da_turma(turma_id: int, regenerar: bool = True) -> int:
             (turma_id,),
         )
 
+    # --- CORREÇÃO: bloco de aulas_excluidas sempre executa (indentação e posição corrigidas) ---
+    excluidas = {
+        r["data"]
+        for r in cur.execute(
+            "SELECT data FROM aulas_excluidas WHERE turma_id = ?", (turma_id,)
+        ).fetchall()
+    }
+    datas = [d for d in datas if d.isoformat() not in excluidas]
+    # -------------------------------------------------------------------------------
+
     criadas = 0
     for d in datas:
         try:
@@ -419,6 +429,47 @@ def remarcar_aula(aula_id: int, nova_data_str: str) -> str:
         f"{n} aula(s) seguinte(s) foram empurradas para frente."
     )
 
+def excluir_aula(aula_id: int) -> str:
+    """Exclui uma aula especifica. A data fica registrada para a regeneracao nao recria-la."""
+    conn = get_connection()
+    try:
+        aula = conn.execute("SELECT * FROM aulas WHERE id = ?", (aula_id,)).fetchone()
+        if not aula:
+            raise ValueError("Aula nao encontrada.")
+        dados = dict(aula)
+        regs = conn.execute(
+            "SELECT COUNT(*) AS n FROM registros_aula WHERE aula_id = ?", (aula_id,)
+        ).fetchone()["n"]
+
+        # CORREÇÃO: apaga os registros primeiro (evita erro de foreign key)
+        if regs:
+            conn.execute("DELETE FROM registros_aula WHERE aula_id = ?", (aula_id,))
+
+        if not dados.get("avulsa"):
+            conn.execute(
+                "INSERT OR IGNORE INTO aulas_excluidas (turma_id, data) VALUES (?, ?)",
+                (dados["turma_id"], dados["data"]),
+            )
+        conn.execute("DELETE FROM aulas WHERE id = ?", (aula_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    msg = f"Aula de {dados['data']} excluida."
+    if regs:
+        msg += f" Foram apagados {regs} registro(s) de alunos dessa aula."
+    return msg
+
+
+def restaurar_aulas_excluidas(turma_id: int) -> int:
+    """Libera as datas apagadas e recria as aulas que faltam. Retorna quantas voltaram."""
+    conn = get_connection()
+    try:
+        conn.execute("DELETE FROM aulas_excluidas WHERE turma_id = ?", (turma_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    return gerar_aulas_da_turma(turma_id, regenerar=False)
+
 def adicionar_aula_avulsa(turma_id: int, data_str: str) -> str:
     """Adiciona UMA aula extra, em uma data especifica, na turma indicada."""
     try:
@@ -461,27 +512,6 @@ def adicionar_aula_avulsa(turma_id: int, data_str: str) -> str:
     return msg
 
 
-def excluir_aula_avulsa(aula_id: int) -> str:
-    """Exclui uma aula extra, desde que ainda esteja vazia."""
-    conn = get_connection()
-    try:
-        aula = conn.execute("SELECT * FROM aulas WHERE id = ?", (aula_id,)).fetchone()
-        if not aula:
-            raise ValueError("Aula nao encontrada.")
-        if not aula["avulsa"]:
-            raise ValueError("So aulas extras podem ser excluidas por aqui.")
-        regs = conn.execute(
-            "SELECT COUNT(*) AS n FROM registros_aula WHERE aula_id = ?", (aula_id,)
-        ).fetchone()["n"]
-        if aula["dada"] or aula["estudada"] or (aula["conteudo"] or "").strip() or regs:
-            raise ValueError(
-                "Esta aula ja tem registros (estudada, dada, conteudo ou notas). Nao foi excluida."
-            )
-        conn.execute("DELETE FROM aulas WHERE id = ?", (aula_id,))
-        conn.commit()
-    finally:
-        conn.close()
-    return "Aula extra excluida."
 
 def listar_aulas_periodo(data_inicio: str, data_fim: str) -> list:
     """Aulas no periodo, com dados da turma."""

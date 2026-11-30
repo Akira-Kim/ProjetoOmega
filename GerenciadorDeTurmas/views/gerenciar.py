@@ -16,7 +16,11 @@ from models import (
     regenerar_todas_turmas_ativas,
     remarcar_aula,
     adicionar_aula_avulsa,
-    excluir_aula_avulsa,
+    excluir_aula,
+    restaurar_aulas_excluidas,
+    listar_registros_aula,
+
+
 )
 from utils.calendar_helpers import dias_semana_para_texto, parse_dias_semana
 from utils.backup import fazer_backup
@@ -25,10 +29,11 @@ from utils.backup import fazer_backup
 def build_gerenciar_view(page: ft.Page) -> ft.Control:
     lista_turmas_col = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
     lista_eventos_col = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, height=180)
-    painel_aulas = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, expand=True)
+    painel_aulas = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO)
     mensagem = ft.Text("", size=13)
 
     turma_selecionada_id = {"id": None}
+    confirmar_exclusao = {"id": None}
 
     # ---------- formulario turma ----------
     tf_nome = ft.TextField(label="Nome da turma", width=260)
@@ -234,13 +239,60 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
                     except Exception as ex:
                         mostrar_msg(f"Erro: {ex}", ft.Colors.RED_400)
 
-                def fazer_excluir(e, aula_id=a["id"]):
+                def pedir_exclusao(e, aula_id=a["id"]):
+                    confirmar_exclusao["id"] = aula_id
+                    carregar_aulas_turma(turma_selecionada_id["id"])
+
+                def cancelar_exclusao(e):
+                    confirmar_exclusao["id"] = None
+                    carregar_aulas_turma(turma_selecionada_id["id"])
+
+                def confirmar(e, aula_id=a["id"]):
                     try:
-                        mostrar_msg(excluir_aula_avulsa(aula_id), ft.Colors.ORANGE_400)
-                        carregar_aulas_turma(turma_selecionada_id["id"])
-                        atualizar_lista_turmas()
+                        mostrar_msg(excluir_aula(aula_id), ft.Colors.ORANGE_400)
                     except Exception as ex:
                         mostrar_msg(f"Erro: {ex}", ft.Colors.RED_400)
+                    confirmar_exclusao["id"] = None
+                    carregar_aulas_turma(turma_selecionada_id["id"])
+                    atualizar_lista_turmas()
+
+                # linha em modo de confirmacao
+                if confirmar_exclusao["id"] == a["id"]:
+                    tem_dados = bool(
+                        a.get("dada")
+                        or a.get("estudada")
+                        or (a.get("conteudo") or "").strip()
+                        or listar_registros_aula(a["id"])
+                    )
+                    aviso = (
+                        " Ela tem conteudo/notas registrados, que serao apagados."
+                        if tem_dados
+                        else ""
+                    )
+                    painel_aulas.controls.append(
+                        ft.Container(
+                            content=ft.Row(
+                                [
+                                    ft.Text(
+                                        f"Excluir a aula de {a['data']}?{aviso}",
+                                        size=12,
+                                        color=ft.Colors.RED_300,
+                                        expand=True,
+                                    ),
+                                    ft.ElevatedButton("Sim, excluir", on_click=confirmar),
+                                    ft.TextButton("Cancelar", on_click=cancelar_exclusao),
+                                ],
+                                wrap=True,
+                                spacing=8,
+                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            ),
+                            padding=6,
+                            border=ft.Border.all(1, ft.Colors.RED_400),
+                            border_radius=6,
+                            expand=False
+                        )
+                    )
+                    continue
 
                 eh_extra = bool(a.get("avulsa"))
                 painel_aulas.controls.append(
@@ -261,16 +313,12 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
                                     tooltip="Salvar nova data",
                                     on_click=fazer_remarcar,
                                 ),
-                                (
-                                    ft.IconButton(
-                                        icon=ft.Icons.DELETE_OUTLINE,
-                                        icon_size=16,
-                                        icon_color=ft.Colors.RED_300,
-                                        tooltip="Excluir aula extra",
-                                        on_click=fazer_excluir,
-                                    )
-                                    if eh_extra
-                                    else ft.Container(width=0)
+                                ft.IconButton(
+                                    icon=ft.Icons.DELETE_OUTLINE,
+                                    icon_size=16,
+                                    icon_color=ft.Colors.RED_300,
+                                    tooltip="Excluir esta aula",
+                                    on_click=pedir_exclusao,
                                 ),
                             ],
                             vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -392,6 +440,21 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
         except Exception as ex:
             mostrar_msg(f"Erro no backup: {ex}", ft.Colors.RED_400)
 
+    def on_restaurar_aulas(e):
+        tid = turma_selecionada_id["id"]
+        if not tid:
+            mostrar_msg("Selecione uma turma primeiro.", ft.Colors.RED_400)
+            return
+        try:
+            n = restaurar_aulas_excluidas(tid)
+            if n:
+                mostrar_msg(f"{n} aula(s) restaurada(s).")
+            else:
+                mostrar_msg("Nenhuma aula excluida para restaurar.", ft.Colors.GREY_400)
+            carregar_aulas_turma(tid)
+            atualizar_lista_turmas()
+        except Exception as ex:
+            mostrar_msg(f"Erro: {ex}", ft.Colors.RED_400)
     # ---------- layout ----------
     form_turma = ft.Container(
         content=ft.Column(
@@ -478,30 +541,42 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
     )
 
     coluna_direita = ft.Column(
-    [
-        ft.Text("Aulas da turma selecionada", size=16, weight=ft.FontWeight.W_600),
-        ft.Text(
-            "Altere a data e clique em salvar para remarcar.",
-            size=11,
-            color=ft.Colors.GREY_500,
-        ),
-        ft.Row(
-            [
-                tf_nova_aula,
-                ft.ElevatedButton(
-                    "Adicionar aula nesta turma",
-                    icon=ft.Icons.ADD,
-                    on_click=on_adicionar_aula,
-                ),
-            ],
-            spacing=8,
-            wrap=True,
-        ),
-        painel_aulas,
-    ],
-    expand=True,
-    spacing=8,
-    width=340,
+        [
+            ft.Text("Aulas da turma selecionada", size=16, weight=ft.FontWeight.W_600),
+            ft.Text(
+                "Altere a data e clique em salvar para remarcar.",
+                size=11,
+                color=ft.Colors.GREY_500,
+            ),
+            ft.Row(
+                [
+                    tf_nova_aula,
+                    ft.ElevatedButton(
+                        "Adicionar aula nesta turma",
+                        icon=ft.Icons.ADD,
+                        on_click=on_adicionar_aula,
+                    ),
+                ],
+                spacing=8,
+                wrap=True,
+            ),
+            ft.TextButton(                          # botão de restaurar (estava faltando)
+                "Restaurar aulas excluidas",
+                icon=ft.Icons.RESTORE,
+                on_click=on_restaurar_aulas,
+            ),
+            # painel de aulas agora dentro de um Container que controla o espaço
+            ft.Container(
+                content=painel_aulas,
+                expand=True,
+                border=ft.Border.all(1, ft.Colors.GREY_800),
+                border_radius=8,
+                padding=6,
+            ),
+        ],
+        expand=True,
+        spacing=8,
+        width=340,
     )
 
     # carga inicial

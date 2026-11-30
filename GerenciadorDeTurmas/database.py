@@ -175,6 +175,19 @@ def criar_tabelas():
     colunas_aulas = [r["name"] for r in cursor.execute("PRAGMA table_info(aulas)").fetchall()]
     if "avulsa" not in colunas_aulas:
         cursor.execute("ALTER TABLE aulas ADD COLUMN avulsa INTEGER DEFAULT 0")
+
+        # aulas apagadas pelo professor: a regeneracao nao deve recria-las
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS aulas_excluidas (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            turma_id INTEGER NOT NULL,
+            data TEXT NOT NULL,
+            criado_em TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (turma_id) REFERENCES turmas(id) ON DELETE CASCADE,
+            UNIQUE(turma_id, data)
+        )
+    """)
+    
     conn.commit()
     conn.close()
     print(f"✅ Banco de dados criado/verificado em: {DB_PATH}")
