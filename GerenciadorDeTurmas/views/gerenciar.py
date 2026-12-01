@@ -19,8 +19,6 @@ from models import (
     excluir_aula,
     restaurar_aulas_excluidas,
     listar_registros_aula,
-
-
 )
 from utils.calendar_helpers import dias_semana_para_texto, parse_dias_semana
 from utils.backup import fazer_backup
@@ -29,7 +27,7 @@ from utils.backup import fazer_backup
 def build_gerenciar_view(page: ft.Page) -> ft.Control:
     lista_turmas_col = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
     lista_eventos_col = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, height=180)
-    painel_aulas = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO)
+    painel_aulas = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, expand=True)
     mensagem = ft.Text("", size=13)
 
     turma_selecionada_id = {"id": None}
@@ -66,6 +64,7 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
         text_size=12,
         value=date.today().isoformat(),
     )
+
     # ---------- formulario evento ----------
     tf_ev_titulo = ft.TextField(label="Titulo do evento", width=220)
     tf_ev_data = ft.TextField(
@@ -256,7 +255,7 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
                     carregar_aulas_turma(turma_selecionada_id["id"])
                     atualizar_lista_turmas()
 
-                # linha em modo de confirmacao
+                # ---- linha em modo de confirmacao (sem expand e sem wrap) ----
                 if confirmar_exclusao["id"] == a["id"]:
                     tem_dados = bool(
                         a.get("dada")
@@ -271,29 +270,36 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
                     )
                     painel_aulas.controls.append(
                         ft.Container(
-                            content=ft.Row(
+                            content=ft.Column(
                                 [
                                     ft.Text(
                                         f"Excluir a aula de {a['data']}?{aviso}",
                                         size=12,
                                         color=ft.Colors.RED_300,
-                                        expand=True,
                                     ),
-                                    ft.ElevatedButton("Sim, excluir", on_click=confirmar),
-                                    ft.TextButton("Cancelar", on_click=cancelar_exclusao),
+                                    ft.Row(
+                                        [
+                                            ft.ElevatedButton(
+                                                "Sim, excluir", on_click=confirmar
+                                            ),
+                                            ft.TextButton(
+                                                "Cancelar", on_click=cancelar_exclusao
+                                            ),
+                                        ],
+                                        spacing=8,
+                                    ),
                                 ],
-                                wrap=True,
-                                spacing=8,
-                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                spacing=6,
+                                tight=True,
                             ),
-                            padding=6,
+                            padding=8,
                             border=ft.Border.all(1, ft.Colors.RED_400),
                             border_radius=6,
-                            expand=False
                         )
                     )
                     continue
 
+                # ---- linha normal ----
                 eh_extra = bool(a.get("avulsa"))
                 painel_aulas.controls.append(
                     ft.Container(
@@ -330,7 +336,7 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
             painel_aulas.update()
         except Exception:
             pass
-   
+
     # ---------- handlers ----------
     def on_adicionar_aula(e):
         tid = turma_selecionada_id["id"]
@@ -349,6 +355,7 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
     def on_selecionar_turma(e):
         turma_id = e.control.data
         turma_selecionada_id["id"] = turma_id
+        confirmar_exclusao["id"] = None  # cancela aviso de exclusao pendente
         atualizar_lista_turmas()
         carregar_aulas_turma(turma_id)
         mostrar_msg(
@@ -359,6 +366,7 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
         excluir_turma(e.control.data)
         if turma_selecionada_id["id"] == e.control.data:
             turma_selecionada_id["id"] = None
+            confirmar_exclusao["id"] = None
             painel_aulas.controls.clear()
             painel_aulas.controls.append(
                 ft.Text("Selecione uma turma.", italic=True, color=ft.Colors.GREY_500)
@@ -455,6 +463,7 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
             atualizar_lista_turmas()
         except Exception as ex:
             mostrar_msg(f"Erro: {ex}", ft.Colors.RED_400)
+
     # ---------- layout ----------
     form_turma = ft.Container(
         content=ft.Column(
@@ -560,12 +569,11 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
                 spacing=8,
                 wrap=True,
             ),
-            ft.TextButton(                          # botão de restaurar (estava faltando)
+            ft.TextButton(
                 "Restaurar aulas excluidas",
                 icon=ft.Icons.RESTORE,
                 on_click=on_restaurar_aulas,
             ),
-            # painel de aulas agora dentro de um Container que controla o espaço
             ft.Container(
                 content=painel_aulas,
                 expand=True,
@@ -579,7 +587,7 @@ def build_gerenciar_view(page: ft.Page) -> ft.Control:
         width=340,
     )
 
-    # carga inicial
+    # ---------- carga inicial ----------
     turmas = listar_turmas()
     if not turmas:
         lista_turmas_col.controls.append(
