@@ -3,8 +3,8 @@
   Atualizado em: 06/08/2026
 ================================================================================
 
-VERSAO ATUAL: 1.0 (em uso real) — tag Git: v1.0
-PROXIMA VERSAO: 1.1 (polimento e extras)
+VERSAO ATUAL: 1.05 (em uso real) — tag Git: v1.05
+PROXIMA VERSAO: 1.1 (reformulacao do produto)
 
 
 ================================================================================
