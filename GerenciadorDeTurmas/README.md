@@ -1,226 +1,332 @@
-Gerenciador de Turmas
-1 de dez. de 2026 · @Akira
-App desktop para professores planejarem aulas, acompanharem turmas e registrarem o dia a dia da sala, com dados locais e a intenção de virar um app para celular.
-Status: versão 1.05, em uso real · próxima etapa: v1.1 e depois o app para celular · nome final planejado: MelhorProfessor.
-O que é
-O Gerenciador de Turmas nasceu de necessidades reais de sala de aula: montar o calendário do período, respeitar feriados, remarcar aulas sem bagunçar o restante, saber o que já foi estudado ou dado, e guardar notas, observações e relatórios dos alunos.
-É um aplicativo desktop, com dados locais (SQLite), pensado para o professor usar no dia a dia. Não há conta, servidor nem web: o app é pessoal, de um único professor.
-Faz parte do Projeto Omega, ecossistema pessoal de ferramentas educacionais e IA, desenvolvido por Akira.
-Novidades da versão 1.05
-A 1.05 reúne as mudanças feitas depois da 1.0, todas no calendário da aba Gerenciar:
-• Aula extra: adiciona uma aula em uma data específica de uma turma, sem gerar as demais. O app avisa quando a data cai fora dos dias da turma, em feriado ou fora do período, e recusa data repetida.
-• Excluir aula específica: lixeira em cada aula, com confirmação. Se a aula já tem conteúdo ou notas, o aviso diz que eles serão apagados.
-• Restaurar aulas excluídas: botão que libera as datas apagadas e recria as aulas que faltam.
-• Regeneração mais segura: ao cadastrar feriado ou recesso, o app não recria aulas excluídas e não apaga aulas extras.
-• Correção de layout: o aviso de confirmação de exclusão não aparece mais como um bloco cinza.
-Banco de dados: a 1.05 acrescenta a coluna avulsa em aulas e a tabela aulas_excluidas. Elas são criadas sozinhas na primeira abertura, e nada do que já existia é alterado. Antes de atualizar a partir da 1.0, faça o backup pela aba Gerenciar.
-Funcionalidades que existem hoje
-Calendário e planejamento
-• Visão Semana (grade com navegação anterior, próxima e Hoje) e visão Mês (bolinhas por dia e resumo ao clicar).
-• Turmas com dias da semana, data de início e data de fim, e geração automática das aulas no período.
-• Feriados oficiais do Brasil (biblioteca holidays) e eventos manuais: feriado, recesso, evento, reposição e monitoria. Feriado e recesso bloqueiam a geração de aulas naquele dia.
-• Remarcação de aula: se a nova data já tem aula da mesma turma, a conflitante e as seguintes são empurradas para a próxima data válida.
-• Aula extra: adiciona uma aula em uma data específica de uma turma, sem gerar as demais. O app avisa quando a data cai fora dos dias da turma, em feriado ou fora do período, e recusa data repetida.
-• Excluir aula específica, com confirmação. A data fica registrada para a regeneração não recriar a aula, e o botão Restaurar aulas excluídas desfaz isso.
-• Excluir turma e excluir evento.
-Aula a aula
-• Situação: planejada, estudada, dada.
-• Conteúdo, links e observação da aula.
-• Indicadores visuais nos cards da semana.
-• Relatório da aula (texto livre ligado à aula).
-Alunos
-• Cadastro por turma, edição e desativação.
-• Nota, coins e análise do aluno em cada aula.
-• Ficha do aluno com média, coins totais e histórico aula a aula editável.
-Relatórios
-• Histórico de relatórios de aula e de aluno, com filtro por tipo e turma, edição e exclusão.
-• Relatório do aluno a partir de um modelo (.txt, .md ou .docx, com {{dados}} opcional) e dos dados montados pelo app.
-• Geração assistida pelo Gemini (opcional, com chave local) e botão Ver só os dados, que funciona sem IA.
-Utilitários
-• Backup do banco em data/backups/, com data e hora no nome.
-• Atalho de inicialização no Windows (iniciar.bat).
-Cores no calendário
-Cor
-Significado
-Verde
-Aula dada
-Amarelo
-Aula desta semana, ainda não dada
-Cinza
-Passou e não foi dada
-Claro
-Aulas futuras
-Roxo
-Feriado, recesso ou evento
-Laranja
-Reposição ou monitoria
-Tecnologias
-Camada
-Tecnologia
-Uso
-Linguagem
-Python 3.11 ou superior
-Interface, regras e acesso a dados
-Interface
-Flet 0.86 ou superior
-Telas em Python, baseadas no Flutter
-Banco
-SQLite (sqlite3)
-Um único arquivo local, sem servidor
-Feriados
-holidays
-Feriados oficiais do Brasil
-Datas
-python-dateutil
-Apoio a cálculos de datas
-Imagens
-Pillow
-Ícones
-IA (opcional)
-Gemini via httpx
-Geração do relatório do aluno
-Modelos Word
-python-docx
-Leitura de modelos .docx
-Como funciona
-• Camadas: as telas em views/ chamam as funções de models.py, que concentram as regras e o acesso ao banco (database.py). Os utilitários ficam em utils/.
-• Geração de aulas: a partir da data de início, o app percorre os dias da semana da turma e pula feriados oficiais e recessos cadastrados.
-• Regeneração: ao cadastrar feriado ou recesso, o app apaga as aulas ainda planejadas e vazias de cada turma e as recria. Aulas dadas, estudadas ou com conteúdo são preservadas, assim como as aulas extras e as datas excluídas.
-• Aula extra: é gravada com a marca avulsa, que a protege da regeneração.
-• Aula excluída: a data vai para a tabela aulas_excluidas, e a geração passa a pular essa data até o professor restaurar.
-• Remarcação: a ordem das aulas segue as datas.
-Modelo de dados
-Todas as tabelas ficam no mesmo arquivo SQLite (data/planner.db).
-• turmas: nome, disciplina, dias da semana, início, fim, cor e ativa.
-• aulas: uma por turma e data, com situação, conteúdo, links, observação e a marca avulsa das aulas extras.
-• aulas_excluidas: datas apagadas pelo professor, por turma.
-• eventos: feriado, recesso, evento, reposição e monitoria.
-• alunos: pertencem a uma turma, com o campo ativo.
-• registros_aula: nota do dia, coins e análise de cada aluno em cada aula.
-• relatorios: de aula ou de aluno, com título, conteúdo e data.
-• configuracoes: pares de chave e valor.
-Excluir uma turma apaga as aulas, os alunos e tudo que depende delas. Excluir uma aula apaga os registros dos alunos naquela aula.
-Estrutura do projeto
-GerenciadorDeTurmas/
-├── main.py
-├── database.py
-├── models.py
-├── requirements.txt
-├── iniciar.bat
-├── LICENSE
-├── PLANEJAMENTO.txt
-├── docs/
-├── assets/                 (ícone da janela)
-├── keys/                   (fora do Git)
-│   └── gemini_key.txt
-├── data/                   (fora do Git)
-│   ├── planner.db
-│   └── backups/
-├── utils/
-│   ├── calendar_helpers.py
-│   ├── ai_client.py
-│   ├── backup.py
-│   └── theme.py
-└── views/
-    ├── semana.py
-    ├── mes.py
-    ├── turmas.py
-    ├── gerenciar.py
-    └── relatorios.py
-Como rodar
-cd GerenciadorDeTurmas
-pip install -r requirements.txt
-python main.py
-No Windows, também dá para abrir com dois cliques em iniciar.bat. Requisitos: Python 3.11 ou superior, em Windows, Linux ou macOS.
-Gemini (opcional): crie a pasta keys/ e o arquivo keys/gemini_key.txt com a chave em uma linha. A pasta keys/ precisa estar no .gitignore.
-Dica de desenvolvimento: rode pelo terminal com python main.py, não pelo iniciar.bat. O iniciar.bat usa pythonw e esconde as mensagens de erro. Se aparecer um bloco cinza no lugar de um controle, é um erro de layout do Flutter, e o motivo aparece no terminal. Um caso comum é um controle com expand=True dentro de uma Row com wrap=True.
-Versionamento e backup
-• Tags de versão: v1.0 e v1.05; a próxima será v1.1. Uma branch por etapa, com commits pequenos.
-• O banco não está no Git (*.db no .gitignore): voltar o código não recupera dados apagados. Faça o backup pela aba Gerenciar antes de testar mudanças que mexem em dados e guarde uma cópia fora da pasta do projeto.
-Limitações conhecidas
-• Desativar um aluno o tira da lista, e ainda não existe opção de reativar nem de excluir.
-• Ao cadastrar feriado ou recesso, aulas planejadas e vazias que foram remarcadas à mão voltam para a data do calendário.
-• Ainda não há número da aula ("Aula 5 de 18") nem total de aulas informado pelo professor.
-• A cota gratuita do Gemini pode retornar o erro HTTP 429.
-• Não há exportação em PDF e a interface ainda não é responsiva.
-Roadmap
-Feito
-[x] v1.0: fundação, Gerenciar, Semana, Mês, Turmas e alunos, relatórios de aula e de aluno, backup.
-[x] v1.05: aula extra em data específica.
-[x] v1.05: excluir aula específica e restaurar aulas excluídas.
-v1.1 — reformulação do produto (marque conforme for concluído)
-[ ] Alunos: reativar e excluir.
-[ ] Correções rápidas: tema aplicado em main.py, funções duplicadas em models.py e httpx repetido no requirements.txt.
-[ ] Relatório do aluno sem IA integrada: botões Ver apenas os dados e Sugerir prompt com modelo, cópia automática e atalhos para o Claude e o Grok.
-[ ] Numeração das aulas ("Aula 5 de 18") com total informado pelo professor, aviso grande de falta de datas (Sim ou Não) e aviso de sobra na área de avisos. Aula cancelada reduz o total e aula adiada mantém o total.
-[ ] Configuração da turma: como avaliar (por aula, prova, trabalho, dever ou todos) e tipo de recompensa (coins ou nenhuma).
-[ ] Provas, trabalhos e deveres com nota e foto, editáveis em Gerenciar e em Turmas.
-[ ] Avaliações no relatório e na ficha do aluno, com média por tipo.
-[ ] Testes, documentação e tag v1.1.
-v1.2 — app para celular e executável para PC
-[ ] Pasta de dados por plataforma e backup completo em .zip, com restauração pela interface.
-[ ] Interface responsiva e fotos pela galeria do celular.
-[ ] APK para Android e executável para Windows.
-Intenção: levar o app para o celular
-O objetivo é usar o mesmo código no PC e no celular, mantendo o app pessoal e offline, sem login e sem servidor. A tecnologia escolhida é o próprio Flet, que gera o app Android a partir do projeto Python. iOS exige um Mac com Xcode e fica fora do plano inicial. Confira sempre a documentação do Flet para a versão em uso, porque comandos e requisitos mudam entre versões.
-O que precisa ser resolvido
-Desafio
-Situação hoje
-Plano
-Layout
-Três colunas com larguras fixas e NavigationRail
-NavigationBar embaixo, uma coluna por vez e Semana com um dia por vez
-Pasta do banco
-data/ ao lado do código, com fallback para /tmp
-Usar FLET_APP_STORAGE_DATA no app empacotado e remover o fallback
-Chave do Gemini
-Arquivo keys/gemini_key.txt, que não vai no APK
-Tirar a IA integrada: o relatório passa a ser copiado para o Claude ou o Grok
-Modelo de relatório
-Caminho de arquivo digitado
-Modelo padrão embutido no app
-Dependências
-httpx e python-docx (que usa lxml)
-Remover as duas
-Backup
-Copia o banco para data/backups/
-Arquivo .zip com banco e fotos, exportado pelo compartilhamento do celular
-Datas
-Texto no formato AAAA-MM-DD
-DatePicker
-Toque
-Ícones pequenos, dicas ao passar o mouse
-Botões maiores e sem depender de hover
-Dados em dois aparelhos
-Cada aparelho tem o seu banco
-Exportar e importar o backup entre PC e celular
-Janela e atalho
-page.window.* e iniciar.bat
-Não se aplicam ao celular
-Atenção ao caminho dos dados: no Flet 0.86 a pasta do app empacotado é somente leitura, e FLET_APP_STORAGE_DATA é o local permanente para dados. Ao rodar com flet run, o Flet define essa variável para uma pasta .flet/storage/data do projeto, então o banco de desenvolvimento seria outro. Para trabalhar com o banco real, use python main.py.
-Como testar e gerar
-• Teste rápido: instale o app Flet no celular, deixe PC e celular na mesma rede Wi-Fi e rode flet run --android, que abre o app com recarga automática.
-• APK: flet build apk. Pode ser gerado no Windows, macOS ou Linux. O Flet usa o Flutter SDK, e pode ser preciso o Android SDK e o JDK (o Android Studio instala o SDK e traz um emulador). Teste sempre em um celular real, com depuração USB ativada.
-• Executável para Windows: flet build windows. Só roda no Windows e exige o Visual Studio 2022 com a carga de trabalho de desenvolvimento para desktop em C++ e o Modo de Desenvolvedor ativado.
-• Configuração: nome do produto, versão e ícones ficam no pyproject.toml, na seção [tool.flet].
-• Distribuição: o APK pode ser instalado direto, ou publicado depois na Play Store (com taxa única de registro).
-Ordem sugerida
-1.  Concluir a v1.1 e criar a tag v1.1.
-2.  Centralizar a pasta de dados em utils/caminhos.py.
-3.  Fazer o backup .zip com restauração.
-4.  Gerar o executável do PC (exige menos mudança de tela).
-5.  Tornar a interface responsiva.
-6.  Fotos pela galeria e permissões do Android.
-7.  Gerar o APK e testar num celular real.
-Privacidade
-• Os dados ficam no seu computador (data/planner.db). Não há conta obrigatória nem servidor próprio do app.
-• A única saída de dados para a rede, se ativada, é a chamada ao Gemini na geração do relatório do aluno. Na v1.1 essa chamada sai do app, e o único envio passa a ser o texto que o professor copia e cola numa IA, com a opção de anonimizar o nome do aluno planejada para a versão do celular.
-• O app lida com dados de estudantes, possivelmente menores de idade: mantenha o backup em local seguro.
-Autor
-Desenvolvido por Akira Kim (Bruno), professor de Programação e Robótica, técnico em Informática (CEFET), em formação em Engenharia de Software. Projeto autodidata, construído de ponta a ponta: requisitos, modelagem, interface, regras de calendário e documentação.
-• GitHub: https://github.com/Akira-Kim
-• LinkedIn: https://www.linkedin.com/in/akira-bruno
-Licença
-Este projeto faz parte do Projeto Omega e é distribuído sob a licença Apache License 2.0. Você pode usar, modificar e distribuir o código, inclusive em projetos comerciais, desde que preserve o aviso de copyright e a licença. O texto completo está no arquivo LICENSE.
-Copyright 2026 Akira Kim (Bruno)
-Planejar bem a aula também é código: organização, regras claras e respeito ao calendário real.
+# Gerenciador de Turmas
+
+### Real-World Educational Software · System Architecture · AI-Assisted Development
+
+[![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white)](https://www.python.org/)
+[![Flet](https://img.shields.io/badge/Flet-Desktop-5C6BC0)](https://flet.dev/)
+[![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)](https://sqlite.org/)
+[![AI Assisted](https://img.shields.io/badge/Development-AI%20Assisted-purple)](#metodologia-de-desenvolvimento)
+[![Classroom Tested](https://img.shields.io/badge/Real--World%20Use-6%20Months-success)](#validação-em-ambiente-real)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue)](LICENSE)
+
+**Português | English**
+
+---
+
+# Português
+
+## Sobre o projeto
+
+O **Gerenciador de Turmas** é um sistema desktop desenvolvido para auxiliar professores no planejamento de aulas, gerenciamento de turmas, acompanhamento individual de alunos e documentação das atividades pedagógicas.
+
+O projeto nasceu de necessidades reais da rotina de sala de aula e evoluiu para uma aplicação funcional, com regras de negócio próprias, persistência local de dados e diferentes módulos integrados.
+
+Diferentemente de um protótipo ou projeto experimental, o sistema está em utilização real há aproximadamente **6 meses**, sendo utilizado no acompanhamento de atividades e na organização de aulas.
+
+O desenvolvimento é conduzido por arquitetura e decisões técnicas próprias, com utilização de inteligência artificial para geração e construção do código.
+
+## Validação em ambiente real
+
+<badge color="success">Validado em uso real</badge>
+
+Um dos principais diferenciais do projeto é seu ciclo de desenvolvimento baseado na experiência prática.
+
+O sistema é utilizado na rotina de ensino, permitindo identificar problemas e necessidades que não seriam necessariamente percebidos durante um desenvolvimento exclusivamente teórico.
+
+Esse processo envolve:
+
+- Identificação de necessidades reais durante as aulas.
+- Transformação de problemas operacionais em requisitos de software.
+- Implementação de novas funcionalidades.
+- Investigação e correção de erros.
+- Testes de comportamento e consistência dos dados.
+- Atualizações progressivas e controle de versões.
+- Refinamento da experiência de utilização.
+
+O resultado é um software que evolui a partir de situações concretas de uso, e não apenas de funcionalidades planejadas.
+
+## Arquitetura e organização
+
+A aplicação utiliza uma arquitetura modular, separando interface, regras de negócio, persistência de dados e utilitários.
+
+**Principais componentes:**
+
+| Componente | Responsabilidade |
+|---|---|
+| `main.py` | Inicialização e configuração da aplicação |
+| `views/` | Interfaces e módulos de interação |
+| `models.py` | Regras de negócio e operações do sistema |
+| `database.py` | Persistência e acesso ao SQLite |
+| `utils/` | Serviços auxiliares e funcionalidades compartilhadas |
+
+A separação dessas responsabilidades facilita a manutenção, a identificação de problemas e a evolução independente dos módulos.
+
+## Funcionalidades
+
+### 1. Planejamento e calendário
+
+- Visualização semanal e mensal.
+- Cadastro de turmas com dias de aula e períodos definidos.
+- Geração automática de aulas.
+- Identificação de feriados oficiais e eventos cadastrados.
+- Gerenciamento de recessos, reposições e monitorias.
+- Remarcação inteligente de aulas, respeitando conflitos de datas.
+- Criação de aulas extras.
+- Exclusão e restauração de aulas específicas.
+
+### 2. Gerenciamento de aulas
+
+- Controle de situação: planejada, estudada ou dada.
+- Registro de conteúdos, links e observações.
+- Relatórios individuais de aulas.
+- Indicadores visuais de acompanhamento.
+
+### 3. Acompanhamento de alunos
+
+- Cadastro, edição e desativação de alunos.
+- Registro individual de notas e coins.
+- Análise de desempenho por aula.
+- Ficha individual com histórico.
+- Acompanhamento de médias e recompensas.
+
+### 4. Relatórios
+
+- Histórico de relatórios de aulas e alunos.
+- Filtros por tipo e turma.
+- Edição e exclusão de registros.
+- Geração de relatórios a partir de modelos externos.
+- Integração opcional com inteligência artificial.
+
+### 5. Persistência e segurança dos dados
+
+- Banco de dados SQLite local.
+- Estrutura relacional para organização dos registros.
+- Backups com identificação de data e horário.
+- Preservação de dados durante atualizações estruturais compatíveis.
+- Separação entre código-fonte e dados pessoais de utilização.
+
+## Regras de negócio e desafios técnicos
+
+Uma parte importante do desenvolvimento está na implementação de regras que precisam funcionar corretamente em situações reais.
+
+Alguns exemplos:
+
+**Geração e regeneração de aulas:** o sistema precisa considerar dias da semana, feriados, recessos, aulas já realizadas, aulas extras e datas excluídas, evitando recriações indevidas.
+
+**Remarcação inteligente:** quando uma aula é transferida para uma data ocupada pela mesma turma, o sistema reorganiza as aulas seguintes, preservando a sequência.
+
+**Integridade dos registros:** alterações e exclusões precisam considerar os dados associados, como notas, análises individuais e relatórios.
+
+**Evolução do banco de dados:** novas funcionalidades podem exigir alterações estruturais, que precisam ser introduzidas sem comprometer os dados existentes.
+
+Esses desafios tornam o projeto mais do que uma interface de cadastro: trata-se de um sistema com dependências entre módulos, persistência de informações e regras de negócio interligadas.
+
+## Metodologia de desenvolvimento
+
+O projeto utiliza uma abordagem de **Human-Directed Engineering with AI-Assisted Implementation**.
+
+A inteligência artificial é utilizada como ferramenta principal para a construção e geração inicial do código. A condução técnica, entretanto, permanece sob minha responsabilidade.
+
+Minhas principais atribuições no desenvolvimento são:
+
+- **Arquitetura:** definição da estrutura, separação de responsabilidades e organização dos módulos.
+- **Engenharia de requisitos:** identificação de problemas reais e definição das funcionalidades necessárias.
+- **Decisões técnicas:** seleção de abordagens e avaliação de alternativas de implementação.
+- **Debugging:** investigação de erros, análise de comportamentos inesperados e correções.
+- **Integração:** acompanhamento das dependências e comunicação entre componentes.
+- **Versionamento:** gerenciamento das alterações, branches, commits e versões do sistema.
+- **Validação:** avaliação do funcionamento das implementações e testes no contexto de utilização.
+- **Evolução contínua:** planejamento e priorização das melhorias.
+
+A IA acelera a produção do código, mas a arquitetura, a direção técnica, a análise dos problemas e a responsabilidade pelas decisões são humanas.
+
+## Versionamento e evolução
+
+O desenvolvimento é organizado por etapas, com versões identificadas e alterações incrementais.
+
+| Versão | Evolução |
+|---|---|
+| v1.0 | Fundação do sistema, calendário, gerenciamento de turmas, alunos e relatórios. |
+| v1.05 | Aulas extras, exclusão de aulas específicas e restauração de datas excluídas. |
+| v1.1 | Planejamento de melhorias estruturais e novas funcionalidades pedagógicas. |
+| v1.2 | Planejamento de adaptação para dispositivos móveis e distribuição desktop. |
+
+O versionamento permite acompanhar a evolução do produto, identificar alterações e manter uma referência para cada etapa do desenvolvimento.
+
+As atualizações também exigem atenção à compatibilidade com o banco de dados e à preservação das informações já registradas.
+
+## Tecnologias utilizadas
+
+| Tecnologia | Aplicação |
+|---|---|
+| Python 3.11+ | Linguagem principal e regras de negócio |
+| Flet | Interface gráfica desktop |
+| SQLite | Persistência local |
+| Git e GitHub | Versionamento e histórico |
+| Python Dateutil | Manipulação de datas |
+| Holidays | Calendário de feriados |
+| Pillow | Processamento de imagens |
+| Python-docx | Leitura de modelos Word |
+| Gemini API | Integração opcional para relatórios |
+
+## Roadmap
+
+- [x] Estrutura inicial da aplicação.
+- [x] Calendário semanal e mensal.
+- [x] Gerenciamento de turmas e alunos.
+- [x] Registro e acompanhamento de aulas.
+- [x] Relatórios de aulas e alunos.
+- [x] Persistência local com SQLite.
+- [x] Sistema de backup.
+- [x] Criação de aulas extras.
+- [x] Exclusão e restauração de aulas específicas.
+- [ ] Evolução dos recursos de avaliação.
+- [ ] Melhorias na gestão de alunos.
+- [ ] Refinamento estrutural e documentação.
+- [ ] Adaptação da interface para dispositivos móveis.
+- [ ] Distribuição como aplicativo Android e executável desktop.
+
+## Próximos passos
+
+O projeto tem como objetivo evoluir para o **MelhorProfessor**, mantendo sua proposta de ferramenta pessoal para professores, com funcionamento offline e possibilidade de utilização em diferentes dispositivos.
+
+A intenção é preservar a arquitetura e as regras de negócio já desenvolvidas, adaptando a interface e o armazenamento para novos ambientes.
+
+## Autor
+
+Desenvolvido por **Akira Kim**, professor de Programação e Robótica, técnico em Informática pelo CEFET e estudante em formação na área de Engenharia de Software.
+
+Projeto desenvolvido de forma independente, com foco em engenharia de software, resolução de problemas reais e desenvolvimento assistido por inteligência artificial.
+
+- GitHub: https://github.com/Akira-Kim
+- Repositório: https://github.com/Akira-Kim/ProjetoOmega/tree/main/GerenciadorDeTurmas
+
+## Licença
+
+Distribuído sob a licença Apache License 2.0. Consulte o arquivo [LICENSE](LICENSE).
+
+---
+
+# English
+
+## About the project
+
+**Gerenciador de Turmas (Classroom Manager)** is a desktop application designed to support teachers in lesson planning, classroom management, individual student tracking, and educational documentation.
+
+The project originated from real classroom needs and evolved into a functional application with dedicated business rules, local data persistence, and interconnected modules.
+
+Unlike a prototype or experimental project, the software has been used in a real teaching environment for approximately **six months**, supporting actual classroom activities and daily organization.
+
+Development follows a human-directed engineering approach, using artificial intelligence for code generation and implementation.
+
+## Real-world validation
+
+One of the project's main differentiators is its practical development and validation cycle.
+
+The application is used in an actual teaching environment, allowing real operational needs and problems to guide its evolution.
+
+This involves:
+
+- Identifying practical classroom requirements.
+- Translating operational problems into software requirements.
+- Implementing new features.
+- Debugging and resolving issues.
+- Validating functionality and data consistency.
+- Managing incremental updates and version control.
+- Continuously refining the application.
+
+## Architecture
+
+The application follows a modular structure, separating interface components, business logic, data persistence, and utilities.
+
+| Component | Responsibility |
+|---|---|
+| `main.py` | Application initialization |
+| `views/` | User interface modules |
+| `models.py` | Business logic and operations |
+| `database.py` | SQLite persistence |
+| `utils/` | Shared utilities and services |
+
+## Core features
+
+- Weekly and monthly lesson calendar.
+- Classroom and schedule management.
+- Automatic lesson generation.
+- Holiday and event management.
+- Intelligent lesson rescheduling.
+- Extra lessons and lesson restoration.
+- Individual student records and performance tracking.
+- Lesson notes, observations, and reports.
+- Report generation using external templates.
+- Optional AI-assisted reporting.
+- Local SQLite persistence and database backups.
+
+## Engineering challenges
+
+The project involves interconnected business rules and data dependencies.
+
+Key technical challenges include:
+
+- Maintaining calendar consistency during lesson generation and regeneration.
+- Handling date conflicts and rescheduling.
+- Preserving existing lesson records during structural updates.
+- Managing relationships between students, lessons, grades, and reports.
+- Maintaining data integrity across application updates.
+
+## Development methodology
+
+The project follows a **Human-Directed Engineering with AI-Assisted Implementation** approach.
+
+AI is the primary tool for initial code generation and implementation. Technical direction and project ownership remain human responsibilities.
+
+My work focuses on:
+
+- Software architecture and modular organization.
+- Requirements engineering.
+- Technical decisions.
+- Debugging and problem analysis.
+- Component integration.
+- Git-based version control.
+- Real-world validation.
+- Continuous improvement.
+
+AI accelerates code production, while architecture, technical reasoning, and responsibility for engineering decisions remain under my direction.
+
+## Version history
+
+| Version | Milestone |
+|---|---|
+| v1.0 | Initial system foundation and core modules. |
+| v1.05 | Extra lessons, specific lesson deletion, and restoration. |
+| v1.1 | Planned structural and educational improvements. |
+| v1.2 | Planned mobile adaptation and desktop distribution. |
+
+## Technology stack
+
+- Python 3.11+
+- Flet
+- SQLite
+- Git and GitHub
+- Python Dateutil
+- Holidays
+- Pillow
+- Python-docx
+- Gemini API (optional)
+
+## Future direction
+
+The long-term goal is to evolve the application into **MelhorProfessor**, preserving its offline-first approach and core business logic while expanding support to mobile devices and desktop distribution.
+
+## Author
+
+Developed independently by **Akira Kim**, Programming and Robotics Instructor, with a technical background in Information Technology.
+
+GitHub: https://github.com/Akira-Kim
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
+
+---
+
+*Built around real classroom needs, engineered through human-directed decisions, and accelerated by AI-assisted implementation.*
